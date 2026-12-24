@@ -1,6 +1,10 @@
-![Paper Kaiju: an origami dragon breathing fire over a pop-up paper city](docs/banner.jpg)
+[![Paper Kaiju: an origami dragon breathing fire over a pop-up paper city](docs/banner.jpg)](https://temurbek2310.github.io/paper-kaiju/)
 
 # Paper Kaiju
+
+### [▶ Play now in your browser](https://temurbek2310.github.io/paper-kaiju/)
+
+Free, with nothing to install. Works with keyboard and mouse, touch or a controller.
 
 **You are one sheet of red paper, folded into a monster and let loose in a pop-up book.** Tear buildings apart panel by panel, topple them like dominoes, then refold yourself into something worse. You have until bedtime.
 
@@ -8,9 +12,9 @@ Paper Kaiju is a 3D action game that runs in the browser. It uses plain JavaScri
 
 ![Gameplay: the book opens, the monster leaps, a dragon burns the city and a turtle spins through a harbour](docs/gameplay.gif)
 
-## Play it
+## Run it yourself
 
-Serve the folder and open it in a browser that supports WebGL 2:
+To play, just use the [live version](https://temurbek2310.github.io/paper-kaiju/). To work on the code, serve the folder and open it in a browser that supports WebGL 2:
 
 ```bash
 git clone https://github.com/temurbek2310/paper-kaiju.git
