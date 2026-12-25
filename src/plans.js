@@ -19,5 +19,10 @@ export const PLANS = [
     island: [40, -13, 5], channels: [-12.6, 12, 25.6],
     captions: ['Page 2: The harbour after lights out', 'Please do not feed the lighthouse'],
     wet(x, z) { return x > this.shore + .3 && !this.piers.some(p => inside(x, z, p, .5)) && Math.hypot(x - this.island[0], z - this.island[1]) > this.island[2] + .4 }
+  },
+  {
+    noun: 'page', label: 'Scissors', time: 150, guns: [1e9, 0], rain: [1e9, 1e9], night: .3, seed: 52, boss: true,
+    cols: [[-43.5, -34], [34, 43.5]], rows: [[-25.5, -16], [-5, 5], [16, 25]], lanes: [], streets: [],
+    captions: ['Page 3: Cut along the dotted line', 'The end?'], wet: () => false
   }
 ]

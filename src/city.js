@@ -176,6 +176,7 @@ export function makeCity(scene, plan) {
     })
   }))
   if (plan.piers) harbour()
+  else if (plan.boss) { for (let i = 0; i < 18; i++) { const x = -30 + i * 3.5; if (abs(x) > 4) for (const z of [-24.5, 24.5]) tree(x, z + r() * 1.4, 2 + r() * 1.4, pick([C.sky, C.gold, C.cream])) } }
   // street trees along the avenue
   else for (let z = -23; z < 25; z += 5.3) for (const s of [-1, 1]) if (abs(z + 13) > 2 && abs(z - .5) > 2.6 && abs(z - 14) > 2) tree(s * 3.35, z, 1.9 + r() * .6, C.sage)
 

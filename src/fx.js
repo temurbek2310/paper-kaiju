@@ -88,7 +88,7 @@ export function makeFolk(scene, seed = 3) {
   out.reset = (to = plan) => {
     plan = to; r = rng(seed + 5)
     people.forEach((p, i) => {
-      const pier = plan.piers && i % 4 === 0 && plan.piers[i / 4 % 3], c = pier || plan.cols[Math.floor(r() * plan.cols.length)], w = pier ? [pier[2] + 1.4, pier[3] - 1.4] : plan.rows[Math.floor(r() * 4)], side = Math.floor(r() * (pier ? 2 : 4))
+      const pier = plan.piers && i % 4 === 0 && plan.piers[i / 4 % 3], c = pier || plan.cols[Math.floor(r() * plan.cols.length)], w = pier ? [pier[2] + 1.4, pier[3] - 1.4] : plan.rows[Math.floor(r() * plan.rows.length)], side = Math.floor(r() * (pier ? 2 : 4))
       p.x = side < 2 ? c[0] + r() * (c[1] - c[0]) : side === 2 ? c[0] - 1.1 : c[1] + 1.1; p.z = side < 2 ? (side ? w[0] - 1.1 : w[1] + 1.1) : w[0] + r() * (w[1] - w[0]); p.flat = p.panic = p.fall = 0
     })
   }

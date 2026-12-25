@@ -43,9 +43,21 @@ Wrecking things fills the Refold bar. When it is full, choose what to become.
 | ![The city in the rain, with dotted dry patches beside the buildings](docs/rain.jpg) | ![The harbour at night, with a Ferris wheel, cranes and a lighthouse](docs/harbour.jpg) |
 | Rain falls at a slant, so tall buildings keep a dry patch beside them. Soaked paper cannot leap or refold, and your shelter is the thing you came to knock down. | A lighthouse beam hunts for you and calls in the guns. Outrun it, or bring the tower down. Wading makes you soggy. |
 
-Tear down half of page 1 and you can turn the page, wreckage and all.
+Tear down half of the city and you can turn the page, wreckage and all.
 
 ![The page turning over, carrying the ruined city with it](docs/page-turn.jpg)
+
+## Then the Scissors arrive
+
+Tear down half of the harbour and you reach the last page, where the maker's own scissors come to take the book back. They are steel, you are paper, and each phase calls for a different shape.
+
+| | |
+|---|---|
+| ![The turtle spinning towards a volley of drawing pins](docs/boss-pins.jpg) | ![The dragon heating the giant scissors until they glow red](docs/boss.jpg) |
+
+1. **The cut.** They slice along a dotted line, then get stuck. Leap on them.
+2. **The pins.** They throw drawing pins. Spin as the turtle to knock them back.
+3. **The stab.** They take to the air and dive. Melt the steel as the dragon.
 
 ## Controls
 
@@ -79,6 +91,7 @@ Tear down half of page 1 and you can turn the page, wreckage and all.
 | `src/plans.js` | Street plan, timing and settings for each page |
 | `src/city.js` | Buildings, tearing, toppling and fire |
 | `src/kaiju.js` | The three creatures and the refold |
+| `src/boss.js` | The Scissors: attacks, phases and defeat |
 | `src/rain.js` | Showers, shelter and wet paper |
 | `src/harbour.js` | Moon, stars and lighthouse beam |
 | `src/fx.js` | Scraps, smoke, flames, townsfolk, tanks and boats |
@@ -91,7 +104,7 @@ Tear down half of page 1 and you can turn the page, wreckage and all.
 
 ## Feedback
 
-Found a bug, or have an idea for page 3? [Open an issue](https://github.com/temurbek2310/paper-kaiju/issues). For bugs, please include your device and browser.
+Found a bug, or have an idea for another page? [Open an issue](https://github.com/temurbek2310/paper-kaiju/issues). For bugs, please include your device and browser.
 
 ## Credits
 

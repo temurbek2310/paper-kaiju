@@ -34,7 +34,7 @@ export function makeAudio() {
   }
   function tap(t, vol, freq, len) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.4; env(g, t, vol, .003, len); s.connect(f).connect(g).connect(music); s.start(t, R(), len + .05) }
   // A sneaky two-bar march in D minor pentatonic.
-  const bass = [38, 0, 0, 38, 0, 0, 41, 0, 36, 0, 0, 36, 0, 33, 0, 36], nightBass = [38, 0, 0, 0, 45, 0, 0, 0, 34, 0, 0, 0, 41, 0, 33, 0], nightTune = [74, 0, 0, 72, 0, 0, 69, 0, 70, 0, 0, 0, 65, 0, 67, 0, 69, 0, 0, 67, 0, 0, 65, 0, 64, 0, 0, 0, 61, 0, 57, 0], tune = [62, 0, 65, 0, 67, 0, 0, 65, 0, 69, 0, 67, 65, 0, 60, 0, 62, 0, 65, 0, 67, 0, 72, 0, 69, 0, 67, 0, 65, 0, 62, 0]
+  const bass = [38, 0, 0, 38, 0, 0, 41, 0, 36, 0, 0, 36, 0, 33, 0, 36], bossBass = [38, 38, 0, 38, 0, 38, 41, 0, 38, 38, 0, 38, 44, 0, 43, 41], bossTune = [74, 0, 73, 0, 74, 0, 0, 77, 0, 76, 0, 73, 0, 0, 69, 0, 74, 0, 73, 0, 74, 0, 0, 80, 0, 79, 77, 76, 0, 73, 0, 0], nightBass = [38, 0, 0, 0, 45, 0, 0, 0, 34, 0, 0, 0, 41, 0, 33, 0], nightTune = [74, 0, 0, 72, 0, 0, 69, 0, 70, 0, 0, 0, 65, 0, 67, 0, 69, 0, 0, 67, 0, 0, 65, 0, 64, 0, 0, 0, 61, 0, 57, 0], tune = [62, 0, 65, 0, 67, 0, 0, 65, 0, 69, 0, 67, 65, 0, 60, 0, 62, 0, 65, 0, 67, 0, 72, 0, 69, 0, 67, 0, 65, 0, 62, 0]
   return {
     start,
     get muted() { return muted },
@@ -47,14 +47,14 @@ export function makeAudio() {
       if (!on) return
       if (next < ctx.currentTime - .5) next = ctx.currentTime
       while (next < ctx.currentTime + .15) {
-        const i = beat % 16, b = (mood ? nightBass : bass)[i], n = (mood ? nightTune : tune)[beat % 32], phrase = Math.floor(beat / 32) % 4
+        const i = beat % 16, b = [bass, nightBass, bossBass][mood][i], n = [tune, nightTune, bossTune][mood][beat % 32], phrase = Math.floor(beat / 32) % 4
         if (b) { pluck(next, b, .5, .3); pluck(next, b + 12, .12, .18, 'square') }
         if (n && phrase !== 0) pluck(next, n + (phrase === 3 ? 12 : 0), .2, .34)
         if (i % 8 === 0) tap(next, .8, 120, .16); if (i % 8 === 4) tap(next, .55, 1500, .09); if (i % 2) tap(next, .14, 6500, .03)
-        next += (mood ? .172 : .152) - tense * .03; beat++
+        next += [.152, .172, .132][mood] - tense * .03; beat++
       }
     },
-    step(run) { thump(.5 + run * .25, 44, .22); rip(.16 + run * .12, 900, .12) },
+    step(run = .8) { thump(.5 + run * .25, 44, .22); rip(.16 + run * .12, 900, .12) },
     slam() { thump(1, 34, .55); rip(.85, 700, .5); rip(.4, 2600, .25) },
     tear(n) { if (limit('tear', .045)) rip(Math.min(.55, .12 + n * .035), 1500 + R() * 1500, .1 + Math.min(.25, n * .012), 1) },
     topple() { if (limit('top', .2)) { rip(.3, 380, .8, 2); } },
@@ -75,6 +75,9 @@ export function makeAudio() {
     cloud() { rip(.35, 260, 1.2, 1.2); thump(.35, 38, .9) },
     alarm() { if (ctx) for (let i = 0; i < 4; i++) pluck(ctx.currentTime + i * .13, i % 2 ? 76 : 81, .16, .12, 'square', sfx) },
     splash() { if (limit('spl', .25)) rip(.3, 520, .3, .8) },
+    snip() { if (limit('snip', .06)) { rip(.3, 5200, .07, 3, 'highpass'); setTimeout(() => { rip(.35, 3800, .06, 4); if (ctx) pluck(ctx.currentTime, 103, .06, .09, 'square', sfx) }, 45) } },
+    clang() { if (ctx) for (const [m, v] of [[79, .3], [86, .22], [91, .15], [98, .1]]) pluck(ctx.currentTime, m + .3, v, .55, 'triangle', sfx); rip(.4, 3000, .12, 2); thump(.7, 70, .2) },
+    dash() { rip(.6, 1500, .4, 1) },
     thud() { thump(.7, 48, .3); rip(.35, 800, .15) },
     ping() { if (ctx) { pluck(ctx.currentTime, 86, .2, .16, 'triangle', sfx); pluck(ctx.currentTime + .05, 93, .14, .2, 'triangle', sfx) } thump(.3, 160, .1) },
     whirl() { for (let i = 0; i < 3; i++) setTimeout(() => rip(.4, 500 + i * 380, .2, 2), i * 85) },

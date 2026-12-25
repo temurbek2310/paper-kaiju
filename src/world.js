@@ -10,7 +10,7 @@ const hex = n => '#' + n.toString(16).padStart(6, '0')
 
 function pageTexture(side, city, aniso) {
   const plan = city.plan, COLS = plan.cols, ROWS = plan.rows, PARK = plan.park ?? [-1, -1]
-  const W = 1536, H = Math.round(W * PD / PW), [c, g] = canvas(W, H), k = W / PW, r = rng(side + 40)
+  const W = matchMedia('(pointer: coarse)').matches ? 1100 : 1536, H = Math.round(W * PD / PW), [c, g] = canvas(W, H), k = W / PW, r = rng(side + 40)
   const X = x => (side < 0 ? x + PW : x) * k, Z = z => (z + PD / 2) * k
   g.fillStyle = hex(C.cream); g.fillRect(0, 0, W, H)
   const x0 = side < 0 ? -46.4 : 0, x1 = side < 0 ? 0 : 46.4
@@ -23,6 +23,14 @@ function pageTexture(side, city, aniso) {
   for (const z of plan.streets) line(x0, z, x1, z)
   for (const x of plan.lanes) if (Math.sign(x) === side) line(x, -27, x, 27)
   g.setLineDash([])
+  if (plan.boss) {
+    // A stage: rays around a pale sun, right across the fold.
+    g.save(); g.beginPath(); g.rect(X(x0), Z(-27.6), (x1 - x0) * k, 55.2 * k); g.clip(); g.fillStyle = '#24417f'; g.fillRect(0, 0, W, H); g.translate(X(0), Z(0)); g.fillStyle = '#31539a'
+    for (let i = 0; i < 24; i++) { g.rotate(PI / 12); g.beginPath(); g.moveTo(0, 0); g.lineTo(-3.4 * k, -60 * k); g.lineTo(3.4 * k, -60 * k); g.fill() }
+    for (const [d, col] of [[19.5, '#8fb0cf'], [18.6, hex(C.cream)], [17.4, '#e2cfa6'], [17.1, hex(C.cream)]]) { g.fillStyle = col; g.beginPath(); g.arc(0, 0, d * k, 0, 7); g.fill() }
+    g.strokeStyle = 'rgba(36,65,127,.5)'; g.lineWidth = .13 * k; g.setLineDash([.9 * k, .7 * k]); for (const d of [6, 11.5]) { g.beginPath(); g.arc(0, 0, d * k, 0, 7); g.stroke() }
+    g.beginPath(); g.moveTo(-17 * k, 0); g.lineTo(17 * k, 0); g.stroke(); g.restore(); g.setLineDash([])
+  }
   for (const [cx, [a, b]] of COLS.entries()) {
     if (Math.sign(a) !== side) continue
     for (const [cz, [p, q]] of ROWS.entries()) {

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { initPaper, clock, soaked, night, C } from './paper.js'
 import { makeCity } from './city.js'
 import { PLANS } from './plans.js'
+import { makeBoss } from './boss.js'
 import { makeNight } from './harbour.js'
 import { makeWorld } from './world.js'
 import { makeKaiju } from './kaiju.js'
@@ -26,8 +27,8 @@ async function boot() {
   initPaper()
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 6, 420)
   const cities = PLANS.map(p => makeCity(scene, p)), world = makeWorld(scene, renderer, cities), dark = makeNight(scene), kaiju = makeKaiju(scene)
-  let page = 0, plan = PLANS[0], city = cities[0]; cities[1].mesh.visible = false
-  const fx = makeFx(scene, camera), folk = makeFolk(scene), army = makeArmy(scene, fx), rain = makeRain(scene, cities[0]), post = makePost(renderer, camera), audio = makeAudio()
+  let page = 0, plan = PLANS[0], city = cities[0]; for (const c of cities.slice(1)) c.mesh.visible = false
+  const fx = makeFx(scene, camera), folk = makeFolk(scene), army = makeArmy(scene, fx), rain = makeRain(scene, cities[0]), post = makePost(renderer, camera), audio = makeAudio(), boss = makeBoss(scene, fx, () => city)
 
   // ---- picture quality: a pixel budget that follows the frame rate ----
   const budgets = [2560 * 1440, 1920 * 1080, 1600 * 900, 1280 * 720, 960 * 540, 720 * 405]
@@ -97,7 +98,7 @@ async function boot() {
   const shake = k => { trauma = min(1, trauma + (calm ? k * .15 : k)) }
   function say(text, s = 3.5) { tip = text; tipT = s; $('tip').textContent = text; $('tip').classList.add('on') }
 
-  const bestKey = n => 'paper-kaiju-best' + (n ? '-' + (n + 1) : ''), bestOf = n => +(store.get(bestKey(n)) || 0), unlocked = () => bestOf(0) >= 50 || !!store.get('paper-kaiju-page')
+  const bestKey = n => 'paper-kaiju-best' + (n ? '-' + (n + 1) : ''), bestOf = n => +(store.get(bestKey(n)) || 0), unlocked = n => +(store.get('paper-kaiju-page') || 0) >= n || bestOf(n - 1) >= 50
   for (const city of cities) {
   city.onFree = (i, why) => {
     tornNow++; score++
@@ -116,11 +117,18 @@ async function boot() {
     audio.slam(); shake(soft ? .3 : .62); fx.puff(p.x, p.z, 16, soft ? 3 : 5); fx.shock(p.x, p.z, soft ? 6 : 13); fx.burst(p.x, .5, p.z, 26, 17); city.kick(p.x, p.z, 7, 9)
     army.crush(p.x, p.z, soft ? 4 : 8); shock = 0; shockAt.copy(p); shockAt.y = soft ? 6 : 11.5
     if (!soft) freeze = .05
+    if (!soft) boss.slam(p.x + kaiju.aim.x * 2, p.z + kaiju.aim.z * 2)
   }
   kaiju.onBounce = () => { audio.thud(); shake(.3); fx.puff(kaiju.pos.x, kaiju.pos.z, 6, 2) }
   army.onBounce = p => { audio.ping(); shake(.12); fx.burst(p.x, p.y, p.z, 6, 10, C.gold); if (!returned && state === 'play') { returned = true; say('Shots bounce straight back while you spin.', 2.5) } }
   kaiju.onFold = () => { audio.fold(); shake(.15) }
-  army.onHit = p => { if (state !== 'play' || kaiju.hurt > .1) return; hp--; kaiju.hurt = 1; kaiju.limp = 1 - hp / HP; audio.hit(); shake(.3); fx.burst(p.x, p.y, p.z, 12, 11, C.red); fx.burst(p.x, p.y, p.z, 5, 9, C.white); if (hp === 3) say('You are getting crumpled. Refold to smooth out.'); if (hp <= 0) finish(false) }
+  boss.onHit = (p, n) => wound(p, n); boss.onShake = shake; boss.onSound = n => audio[n]?.(); boss.onClang = big => { audio.clang(); shake(big ? .55 : .25); if (big) freeze = .07; ink = min(1, ink + (big ? .16 : .03)) }
+  const HINTS = [() => 'It gets stuck after every cut. Leap on it then.', () => (touching() ? 'Tap Turtle' : 'Press Q for the turtle') + ', then spin to knock the pins back.', () => (touching() ? 'Tap Dragon' : 'Press E for the dragon') + ' and melt it while it hovers.']
+  boss.onPhase = n => { ink = 1; inkFull = kaiju.form === 'rex'; shake(.6); audio.clang(); audio.bell(true); say(HINTS[n](), 6) }
+  boss.onDown = () => { audio.clang(); audio.bell(true); shake(.9); freeze = .12; finish(true) }
+  army.onHit = p => wound(p, 1)
+  let safe = 0
+  function wound(p, n) { if (state !== 'play' || kaiju.hurt > .1 || (plan.boss && boss.time < safe)) return; safe = boss.time + 1.3; const was = hp; hp = max(0, hp - n); kaiju.hurt = 1; kaiju.limp = 1 - hp / HP; audio.hit(); shake(.3); fx.burst(p.x, p.y, p.z, 12, 11, C.red); fx.burst(p.x, p.y, p.z, 5, 9, C.white); if (was > 3 && hp <= 3) say('You are getting crumpled. Refold to smooth out.'); if (hp <= 0) finish(false) }
   army.onFire = () => audio.shot()
   army.onCrush = (x, z) => { fx.puff(x, z, 8, 2); fx.burst(x, 1, z, 14, 11, C.blue); audio.crash(10); score += 15 }
   const touching = () => document.body.classList.contains('touch')
@@ -146,7 +154,7 @@ async function boot() {
   function setMute(v) { audio.mute(v); store.set('paper-kaiju-mute', v ? '1' : ''); $('mute').textContent = v ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-pressed', v) }
   function setPage(n) {
     page = n; plan = PLANS[n]; city = cities[n]; cities.forEach((c, i) => { c.mesh.visible = i === n })
-    world.spread(n); dark.reset(n === 1); $('ruinname').textContent = plan.label
+    world.spread(n); dark.reset(n === 1); boss.reset(!!plan.boss); safe = 0; $('ruinname').textContent = plan.label
   }
   function open(n = page) {
     audio.start(); audio.page(); turned = false; setPage(n); night.value = plan.night
@@ -154,7 +162,7 @@ async function boot() {
   }
   // The leaf lifts from the right, wreckage and all, and the next page is under it.
   function turnPage() {
-    audio.start(); state = 'turning'; t = 0; $('over').hidden = true; to = page + 1; store.set('paper-kaiju-page', '1')
+    audio.start(); state = 'turning'; t = 0; $('over').hidden = true; to = page + 1; store.set('paper-kaiju-page', Math.max(to, +(store.get('paper-kaiju-page') || 0)))
     world.lift(page, to); fx.clear(); army.reset(); kaiju.vy = 0; from = kaiju.pos.y = kaiju.height; audio.roar(true); canvas.focus()
   }
   let to = 1, from = 0, turned = false, paged = false
@@ -176,19 +184,29 @@ async function boot() {
     if (v && state === 'play') { state = 'paused'; $('pause').hidden = false; audio.hold(true); $('resume').focus() }
     else if (!v && state === 'paused') { state = 'play'; $('pause').hidden = true; audio.hold(false); last = 0; canvas.focus() }
   }
+  function finishBoss(won) {
+    state = 'over'; ended = 0; audio.band(false); $('hud').hidden = true; $('tip').classList.remove('on'); $('chain').classList.remove('on')
+    const took = Math.round(boss.time), old = bestOf(2), isBest = won && (!old || took < old), clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if (isBest) store.set(bestKey(2), took)
+    $('rank').textContent = won ? 'Paper beats scissors' : hp <= 0 ? 'Cut to ribbons' : 'Bedtime'
+    $('result').textContent = won ? `You took the Scissors apart in ${clock(took)}, with ${hp} of ${HP} folds left.` : `The Scissors had ${Math.ceil(boss.hp)}% left. ${HINTS[boss.phase]()}`
+    $('stats').textContent = isBest ? 'That is your fastest win yet.' : old ? `Your fastest win: ${clock(old)}.` : ''
+    $('turn').hidden = true; $('back').hidden = false; $('again').className = 'go'
+    audio.bell(won); setTimeout(() => { if (state === 'over') { $('over').hidden = false; $('again').focus() } }, won ? 3400 : 1500)
+  }
   function finish(won) {
+    if (plan.boss) return finishBoss(won && hp > 0 && boss.hp <= 0)
     state = 'over'; ended = 0; audio.band(false); $('hud').hidden = true; $('chain').classList.remove('on'); $('tip').classList.remove('on')
     const pct = Math.round(city.ruin * 100), crumpled = hp <= 0
     const rank = pct >= 90 ? (page ? 'Harbour folded flat' : 'City folded flat') : pct >= 70 ? 'Proper menace' : pct >= 45 ? 'Neighbourhood nuisance' : pct >= 20 ? 'Loose page' : 'Bookmark'
     $('rank').textContent = crumpled ? 'Crumpled!' : rank
     $('result').textContent = crumpled ? `The paper army balled you up with ${pct}% of the ${plan.noun} torn down.` : pct >= 90 ? `You tore down ${pct}% of the ${plan.noun} with ${Math.ceil(left)} seconds to spare.` : `Bedtime. You tore down ${pct}% of the ${plan.noun}.`
     const isBest = pct > bestOf(page), best = max(pct, bestOf(page)); if (isBest) store.set(bestKey(page), pct)
-    const next = page === 0 && (unlocked() || pct >= 50); $('turn').hidden = !next; $('back').hidden = page === 0; $('again').className = next ? 'plain' : 'go'
-    if (page === 0 && !next) $('result').textContent += ' Reach 50% to turn the page.'
+    const next = page < 2 && (unlocked(page + 1) || pct >= 50); $('turn').textContent = page ? 'Turn to the last page' : 'Turn the page'; $('turn').hidden = !next; $('back').hidden = page === 0; $('again').className = next ? 'plain' : 'go'
+    if (page < 2 && !next) $('result').textContent += ' Reach 50% to turn the page.'
     $('stats').textContent = (dominoes > 1 ? `Longest domino run: ${dominoes} buildings. ` : '') + (isBest ? 'That is your best page yet.' : `Your best page: ${best}%.`)
     audio.bell(!crumpled && pct >= 45); setTimeout(() => { if (state === 'over') { $('over').hidden = false; (next ? $('turn') : $('again')).focus() } }, 1500)
   }
-  $('start').onclick = () => open(0); $('second').onclick = () => open(1); $('again').onclick = () => open(); $('back').onclick = () => open(0); $('turn').onclick = turnPage; $('resume').onclick = () => pause(false); $('restart').onclick = () => { $('pause').hidden = true; audio.hold(false); open() }; $('second').hidden = !unlocked()
+  $('start').onclick = () => open(0); $('second').onclick = () => open(1); $('third').onclick = () => open(2); $('again').onclick = () => open(); $('back').onclick = () => open(0); $('turn').onclick = turnPage; $('resume').onclick = () => pause(false); $('restart').onclick = () => { $('pause').hidden = true; audio.hold(false); open() }; $('second').hidden = !unlocked(1); $('third').hidden = !unlocked(2)
   $('mute').onclick = () => setMute(!audio.muted); $('stop').onclick = () => pause(true)
 
   const go = () => state === 'over' && !$('turn').hidden ? turnPage() : open()
@@ -204,7 +222,8 @@ async function boot() {
     if (dropped) kaiju.update(dt, { x: 0, z: 0 })
     if (t > 4.6) {
       city.pose(99, 0); state = 'play'; $('hud').hidden = false; audio.band(true, page); kaiju.roar(); audio.roar(true); shake(.3)
-      if (page) say('Dodge the lighthouse beam or knock the tower down. Wading makes you soggy.', 6)
+      if (page === 2) { boss.enter(); say('The maker wants the page back. Stay off the dotted line!', 5) }
+      else if (page) say('Dodge the lighthouse beam or knock the tower down. Wading makes you soggy.', 6)
       else say(document.body.classList.contains('touch') ? 'Drag to walk through the city. Tap Leap to flatten a block.' : 'Walk through the city. Press Space or click to leap and flatten a block.', 6)
     }
   }
@@ -217,7 +236,7 @@ async function boot() {
     soak(dt)
     const turtle = k.form === 'turtle', rex = k.form === 'rex'
     if (actEdge) { if (k.form === 'rex') heavy ? say('Too soggy to leap. Get dry first.', 2) : k.startSlam(); actEdge = false }
-    if (foldEdge) { const shape = foldEdge; foldEdge = ''; if (rex && heavy) say('Wet paper will not hold a fold. Get dry first.', 2.5); else if (rex && inkFull && k.refold < 0) { k.startRefold(shape); hp = HP; k.limp = 0; say(shape === 'turtle' ? (touching() ? 'Hold Spin to bowl through buildings.' : 'Hold Space or the mouse button to spin through buildings.') + ' Water cannot hurt you.' : touching() ? 'Hold Fire to burn everything.' : 'Hold Space or the mouse button to breathe fire.', 4.5) } else if (rex && !heavy && !inkFull) say('Tear down more of the city before you can refold.', 2) }
+    if (foldEdge) { const shape = foldEdge; foldEdge = ''; if (rex && heavy) say('Wet paper will not hold a fold. Get dry first.', 2.5); else if (!rex && shape !== k.form && k.refold < 0 && ink > .2) { k.startRefold(shape); say(shape === 'turtle' ? 'Turtle!' : 'Dragon!', 1.5) } else if (rex && inkFull && k.refold < 0) { k.startRefold(shape); hp = HP; k.limp = 0; say(plan.boss ? (touching() ? 'Hold ' + (shape === 'turtle' ? 'Spin' : 'Fire') : 'Hold Space or the mouse button') + (shape === 'turtle' ? ' to spin. Pins bounce back at the Scissors.' : ' to breathe fire. Face the Scissors to heat the steel.') : shape === 'turtle' ? (touching() ? 'Hold Spin to bowl through buildings.' : 'Hold Space or the mouse button to spin through buildings.') + ' Water cannot hurt you.' : touching() ? 'Hold Fire to burn everything.' : 'Hold Space or the mouse button to breathe fire.', 4.5) } else if (rex && !heavy && !inkFull) say(plan.boss ? 'The Refold bar fills as you fight.' : 'Tear down more of the city before you can refold.', 2) }
     if (!rex && k.refold < 0) { ink -= dt / 13; if (ink <= 0) { ink = 0; inkFull = false; k.startRefold('rex') } }
     if (rex && ink >= 1 && !inkFull) { inkFull = true; audio.ready(); say(touching() ? 'Ready to refold. Tap Dragon or Turtle.' : 'Ready to refold. Press E for the dragon or Q for the turtle.', 5) }
     if (turtle && k.refold < 0) { if (act && !k.whirl) audio.whirl(); k.whirl = act }
@@ -228,6 +247,11 @@ async function boot() {
     dark.update(dt, city, k, true); army.alert = dark.caught
     if (dark.caught > .5 && !spotted) { spotted = true; audio.alarm(); say('Spotted! The guns fire faster while the light is on you.', 2.5) } else if (dark.caught === 0) spotted = false
     if (city.lighthouse?.flat && !city.dark) { city.dark = true; say('Lights out! The guns have lost you.', 3); audio.bell(true) }
+    if (plan.boss) {
+      if (rex) ink = min(1, ink + dt * .065)
+      if (k.form !== 'dragon' && k.refold < 0 && (k.spin > .5 || Math.hypot(k.vel.x, k.vel.z) > 4) && boss.grind(k.pos.x, k.pos.z, dt, k.spin > .5) && k.spin > .5 && Math.random() < dt * 9) { audio.ping(); fx.burst(k.pos.x + k.aim.x * 3, 2, k.pos.z + k.aim.z * 3, 4, 12, C.gold) }
+      if (boss.idle > 13) { boss.idle = 0; say(HINTS[boss.phase](), 4) }
+    }
     // walking into things tears them
     if (k.form === 'rex' && k.refold < 0) {
       const claw = heavy ? 2.1 : 3, lead = 1.3, x = k.pos.x + k.aim.x * lead, z = k.pos.z + k.aim.z * lead
@@ -255,11 +279,11 @@ async function boot() {
       const heat = 1 - rain.amount * .45
       fireDir.set(k.aim.x, -.5, k.aim.z).normalize(); fx.breathe(k.mouth, fireDir, 5)
       for (const d of [3, 7, 11, 15]) { rayP.copy(k.mouth).addScaledVector(fireDir, d); if (rayP.y > -.5) city.ignite(rayP.x, max(.8, rayP.y), rayP.z, (1.5 + d * .16) * heat, dt * 9 * heat) }
-      rayP.copy(k.mouth).addScaledVector(fireDir, 13); army.crush(rayP.x, rayP.z, 3.6); shake(.012)
+      rayP.copy(k.mouth).addScaledVector(fireDir, 13); army.crush(rayP.x, rayP.z, 3.6); shake(.012); boss.burn(k.mouth, k.aim, dt)
     }
     if (tornNow) { audio.tear(tornNow); tornNow = 0 }
     const s = Math.ceil(left); if (s <= 10 && s !== lastTick) { lastTick = s; audio.ticktock() }
-    if (city.ruin >= .9) finish(true); else if (left <= 0) { left = 0; finish(true) }
+    if (!plan.boss && city.ruin >= .9) finish(true); else if (left <= 0) { left = 0; finish(true) }
   }
 
   // ---- camera ----
@@ -274,7 +298,8 @@ async function boot() {
       const low = kaiju.form === 'turtle' ? 2 : 0
       focus.set(min(33, max(-33, kaiju.pos.x * .93 + kaiju.vel.x * .32)), 5 - low + kaiju.height * .45, min(20, max(-16, kaiju.pos.z - 2.5 + kaiju.vel.z * .22)))
       dist = (dragon ? 66 : 54) * (f ? .74 : 1) * (tall ? 1.35 : 1); pitch = f ? .38 : .56 + (dragon ? .04 : 0); a = -kaiju.pos.x * .0052; rate = 4.2
-      if (state === 'over') { ended += real; focus.set(kaiju.pos.x * .5, 3, kaiju.pos.z * .4); dist = 88 * wide; pitch = .5; a = ended * .06; rate = 1.6 }
+      if (plan.boss && state === 'play') { const g = boss.pos, w = boss.state === 'wait' ? 0 : .36, sep = Math.hypot(g.x - kaiju.pos.x, g.z - kaiju.pos.z) * w * 2.4; focus.x += (g.x - focus.x) * w; focus.z += (g.z - focus.z) * w; focus.y += 1.5; dist = max(dist, 58 + sep * .8) * (tall ? 1.12 : 1); a = -focus.x * .004; rate = 3.4; pitch += .05 }
+      if (state === 'over') { ended += real; plan.boss ? focus.set(boss.pos.x * .8, 3, boss.pos.z * .8) : focus.set(kaiju.pos.x * .5, 3, kaiju.pos.z * .4); dist = (plan.boss ? 60 : 88) * wide; pitch = plan.boss ? .72 : .5; a = ended * .06; rate = 1.6; if (plan.boss) a += kaiju.pos.x > boss.pos.x ? -.45 : .45 }
     }
     const snap = dt > 0 && shoot.fresh; shoot.fresh = false
     const r = snap ? 99 : rate
@@ -292,14 +317,14 @@ async function boot() {
   const hud = {}
   const put = (id, k, v) => { if (hud[id + k] !== v) { hud[id + k] = v; k === 'text' ? $(id).textContent = v : $(id).style.setProperty(k, v) } }
   function drawHud() {
-    put('pct', 'text', Math.round(city.ruin * 100) + '%'); put('ruin', '--v', (min(1, city.ruin / .9)).toFixed(3))
+    put('pct', 'text', (plan.boss ? Math.ceil(boss.hp) : Math.round(city.ruin * 100)) + '%'); put('ruin', '--v', (plan.boss ? boss.hp / 100 : min(1, city.ruin / .9)).toFixed(3))
     const s = max(0, Math.ceil(left)); put('time', 'text', Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')); $('time').classList.toggle('late', s <= 10)
     put('ink', '--v', ink.toFixed(3)); $('ink').classList.toggle('full', inkFull && kaiju.form === 'rex')
     if (hud.hp !== hp) { hud.hp = hp; $('hp').innerHTML = Array.from({ length: HP }, (_, i) => `<i class="${i < hp ? '' : 'gone'}"></i>`).join(''); $('hp').setAttribute('aria-label', `${hp} of ${HP} folds left`) }
     const wetNow = kaiju.wet > .02 || rain.phase !== 'dry'; $('wetbox').hidden = !wetNow
     if (wetNow) { put('wet', '--v', kaiju.wet.toFixed(3)); put('wetlabel', 'text', heavy ? 'Soaked' : wading ? 'Wading' : kaiju.form === 'turtle' ? 'Waxed paper' : rain.phase === 'rain' ? (dry >= .6 ? 'Sheltered' : 'Getting soggy') : rain.phase === 'warn' ? 'Rain in ' + Math.ceil(rain.next) : 'Drying out'); $('wetbox').classList.toggle('heavy', heavy) }
     put('act', 'text', kaiju.form === 'dragon' ? 'Fire' : kaiju.form === 'turtle' ? 'Spin' : 'Leap')
-    put('inklabel', 'text', kaiju.form === 'dragon' ? 'Dragon' : kaiju.form === 'turtle' ? 'Turtle' : inkFull ? (touching() ? 'Ready to refold' : 'E dragon, Q turtle') : 'Refold'); $('fold').disabled = $('fold2').disabled = !(inkFull && kaiju.form === 'rex' && !heavy)
+    put('inklabel', 'text', kaiju.form === 'dragon' ? 'Dragon' : kaiju.form === 'turtle' ? 'Turtle' : inkFull ? (touching() ? 'Ready to refold' : 'E dragon, Q turtle') : 'Refold'); const swap = kaiju.form !== 'rex' && ink > .2 && kaiju.refold < 0, ready = inkFull && kaiju.form === 'rex' && !heavy; $('fold').disabled = !(ready || (swap && kaiju.form === 'turtle')); $('fold2').disabled = !(ready || (swap && kaiju.form === 'dragon'))
   }
 
   let last = 0
@@ -312,12 +337,13 @@ async function boot() {
     if (state === 'opening') opening(dt)
     else if (state === 'turning') turning(dt)
     else if (state === 'play') play(dt)
-    else if (state === 'over') { kaiju.fire = 0; kaiju.update(dt, { x: 0, z: 0 }) }
+    else if (state === 'over') { kaiju.fire = 0; const g = boss.pos, bx = kaiju.pos.x - g.x, bz = kaiju.pos.z - g.z - 6, bd = Math.hypot(bx, bz) || 1, back = plan.boss && hp > 0 && bd < 19 && ended < 2.5; kaiju.update(dt, back ? { x: bx / bd, z: -abs(bz) / bd } : { x: 0, z: 0 }) }
     if (state === 'play' || state === 'over') {
       rain.update(dt, state === 'play'); city.rain = folk.rain = rain.amount; city.soft = soaked.value = rain.soak
       const steps = dt > .025 ? 2 : 1; for (let i = 0; i < steps; i++) city.update(dt / steps)
       folk.update(dt, kaiju, az, 1)
-      if (state === 'play') army.update(dt, kaiju)
+      if (state === 'play' && !plan.boss) army.update(dt, kaiju)
+      boss.update(dt, kaiju, state === 'play')
       if (city.burning) city.flames(60, (x, y, z, w, b) => { if (Math.random() < .2 && b < .85) fx.lick(x, y + .3, z, w) })
     }
     if (state === 'opening') { soaked.value = 0; if (t > 1.5) dark.update(dt, city, kaiju, false) } else if (state === 'over') dark.update(dt, city, kaiju, false)
@@ -353,7 +379,7 @@ async function boot() {
   kaiju.reset(); kaiju.root.visible = false
   shoot(.016, .016); post.draw(scene)
   $('loading').hidden = true; $('start').disabled = false
-  if (location.hash === '#debug') window.game = { rain, dark, turnPage, kaiju, get city() { return city }, army, fx, folk, world, camera, post, scene, renderer, open, advance, keys, draw: () => post.draw(scene), set: o => { if ('ink' in o) ink = o.ink; if ('left' in o) left = o.left; if ('hp' in o) hp = o.hp }, get: () => ({ page, state, t, left, hp, ink, ruin: city.ruin, tier, chain, dominoes, wet: kaiju.wet, heavy, dry, phase: rain.phase }) }
+  if (location.hash === '#debug') window.game = { boss, rain, dark, turnPage, kaiju, get city() { return city }, army, fx, folk, world, camera, post, scene, renderer, open, advance, keys, draw: () => post.draw(scene), set: o => { if ('ink' in o) ink = o.ink; if ('left' in o) left = o.left; if ('hp' in o) hp = o.hp }, get: () => ({ page, state, t, left, hp, ink, ruin: city.ruin, tier, chain, dominoes, wet: kaiju.wet, heavy, dry, phase: rain.phase }) }
   else requestAnimationFrame(frame)
 }
 boot().catch(e => { console.error(e); $('loading').textContent = 'This book needs WebGL 2. Turn on hardware acceleration or try another browser.' })
